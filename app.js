@@ -1217,6 +1217,15 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-// Initialisation des favoris + centrage automatique sur ta localisation si autorisée
+// Initialisation des favoris + centrage auto uniquement si la géolocalisation est déjà autorisée
 renderFavorites();
-locateUser(null, true);
+if (navigator.permissions?.query) {
+  navigator.permissions
+    .query({ name: 'geolocation' })
+    .then((status) => {
+      if (status.state === 'granted') {
+        locateUser(null, true);
+      }
+    })
+    .catch(() => {});
+}

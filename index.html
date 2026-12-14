@@ -3,24 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Carte interactive gratuite et en direct des zones de vol drone en France (IGN / DGAC). Trouvez les meilleurs spots autorisés autour de vous selon le terrain, l'accès, le calme et la hauteur." />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com 'unsafe-inline'; style-src 'self' https://unpkg.com 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org https://data.geopf.fr https://unpkg.com; connect-src 'self' https://data.geopf.fr https://geo.api.gouv.fr; object-src 'none'; base-uri 'self';" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="DroneMap" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta property="og:title" content="DroneMap France — Zones de vol drone (IGN / DGAC)" />
+  <meta property="og:description" content="Carte simplifiée des restrictions de vol drone en France (IGN / DGAC) avec recherche de spots." />
   <meta property="og:image" content="icons/icon-512.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <title>DroneMap France — Carte simplifiée des zones de vol (IGN / DGAC)</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="preconnect" href="https://unpkg.com" crossorigin />
+  <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin />
+  <link rel="preconnect" href="https://data.geopf.fr" crossorigin />
+  <link rel="preload" as="image" href="https://tile.openstreetmap.org/7/64/45.png" fetchpriority="high" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" /></noscript>
+  <link rel="stylesheet" href="styles.min.css" />
 </head>
 <body>
-  <div id="app">
+  <main id="app">
     <!-- Carte plein écran -->
     <div id="map"></div>
 
@@ -34,7 +39,7 @@
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-header">
         <div class="brand">
-          <img class="brand-icon" src="icons/icon-192.png" alt="Logo DroneMap France" width="40" height="40" />
+          <img class="brand-icon" src="icons/logo-80.jpg" alt="Logo DroneMap France" width="40" height="40" decoding="async" />
           <div>
             <h1>DroneMap France</h1>
             <p class="subtitle">Données officielles IGN / DGAC</p>
@@ -218,9 +223,9 @@
 
     <!-- Toast de notification -->
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  </div>
+  </main>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="app.js"></script>
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script defer src="app.min.js"></script>
 </body>
 </html>
