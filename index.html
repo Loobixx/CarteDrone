@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <title>DroneMap France — Carte simplifiée des zones de vol (IGN / DGAC)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Carte plein écran -->
+    <div id="map"></div>
+
+    <!-- Bouton flottant pour réouvrir le panneau lorsqu'il est masqué (PC & mobile) -->
+    <button id="openSidebarBtn" class="floating-open-btn hidden" title="Afficher le panneau" aria-label="Afficher le panneau">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      <span>Menu &amp; Spots</span>
+    </button>
+
+    <!-- Panneau latéral gauche -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="5" r="2.5"/>
+              <circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/>
+              <path d="M7 7l3 3m4 0l3-3M7 17l3-3m4 0l3 3"/>
+              <rect x="9.5" y="9.5" width="5" height="5" rx="1"/>
+            </svg>
+          </div>
+          <div>
+            <h1>DroneMap France</h1>
+            <p class="subtitle">Données officielles IGN / DGAC</p>
+          </div>
+        </div>
+        <button id="toggleSidebarBtn" class="hide-panel-btn" title="Masquer le panneau pour mieux voir la carte" aria-label="Masquer le panneau">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          <span>Masquer</span>
+        </button>
+      </div>
+
+      <div class="sidebar-content">
+        <!-- Recherche de ville / adresse -->
+        <div class="search-section">
+          <div class="search-box">
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input
+              type="text"
+              id="searchInput"
+              placeholder="Rechercher une ville, adresse, code postal..."
+              autocomplete="off"
+              aria-label="Rechercher une ville ou une adresse"
+            />
+            <button id="clearSearchBtn" class="clear-btn hidden" title="Effacer" aria-label="Effacer la recherche">&times;</button>
+          </div>
+          <ul id="searchResults" class="search-results hidden" role="listbox"></ul>
+
+          <!-- Actions rapides -->
+          <div class="quick-actions">
+            <button id="locateBtn" class="btn btn-secondary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+              Me localiser
+            </button>
+            <button id="findSpotBtn" class="btn btn-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L15 9l7 3-7 3-3 7-3-7-7-3 7-3z"/></svg>
+              Trouver un spot
+            </button>
+          </div>
+
+          <!-- Filtres de recherche de spot -->
+          <div class="filters-box">
+            <div class="filter-group">
+              <span class="filter-label">Objectif</span>
+              <div class="chip-row" id="modeChips" role="group" aria-label="Mode de recherche de spot">
+                <button type="button" class="chip active" data-mode="fiable" title="Terrain propre, route goudronnée, calme et sûr">Fiable</button>
+                <button type="button" class="chip" data-mode="proche" title="Le spot autorisé le plus proche de toi">Proche</button>
+                <button type="button" class="chip" data-mode="fun" title="Espace isolé et dégagé pour tester librement">Fun</button>
+                <button type="button" class="chip" data-mode="haut" title="Priorité au plafond d'altitude le plus élevé">Plus haut</button>
+              </div>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">Hauteur souhaitée</span>
+              <div class="chip-row" id="heightChips" role="group" aria-label="Hauteur minimale souhaitée">
+                <button type="button" class="chip active" data-min-height="30">Auto (30m+)</button>
+                <button type="button" class="chip" data-min-height="50">50 m+</button>
+                <button type="button" class="chip" data-min-height="60">60 m+</button>
+                <button type="button" class="chip" data-min-height="100">100 m+</button>
+                <button type="button" class="chip" data-min-height="120">120 m</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Résultat d'analyse du point sélectionné -->
+        <section id="pointCard" class="card">
+          <div class="card-empty" id="pointEmpty">
+            <p><strong>Cliquez n'importe où sur la carte</strong>, recherchez une ville ou cliquez sur <em>Me localiser</em> pour connaître la réglementation exacte.</p>
+          </div>
+
+          <div id="pointLoading" class="loading-row hidden">
+            <span class="spinner"></span>
+            <span>Interrogation de la base IGN / DGAC...</span>
+          </div>
+
+          <div id="pointDetails" class="hidden">
+            <div class="status-header">
+              <div id="statusBadge" class="status-badge status-free">
+                <span class="status-dot"></span>
+                <span id="statusTitle">Vol autorisé jusqu'à 120 m</span>
+              </div>
+              <button id="saveFavoriteBtn" class="icon-btn" title="Enregistrer ce spot en favori" aria-label="Enregistrer ce spot">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              </button>
+            </div>
+
+            <div class="place-info">
+              <div id="placeName" class="place-name">—</div>
+              <div class="coords-row">
+                <span id="placeCoords" class="coords-text">46.1982, 1.7963</span>
+                <button id="copyCoordsBtn" class="link-btn" title="Copier les coordonnées">Copier</button>
+                <a id="gmapsLink" class="link-btn" href="#" target="_blank" rel="noopener noreferrer">Itinéraire ↗</a>
+              </div>
+            </div>
+
+            <div id="restrictionsList" class="restrictions-list"></div>
+
+            <!-- Vérification des restrictions temporaires SIA (NOTAM, SUP AIP, AZBA) -->
+            <div id="tempRestrictionsBox" class="temp-box">
+              <div class="temp-box-header">
+                <strong>⏱️ Restrictions temporaires (SIA)</strong>
+                <span id="firBadge" class="pill">FIR —</span>
+              </div>
+              <p class="temp-box-desc">
+                Les zones temporaires (NOTAM, SUP AIP, vols militaires AZBA) ne sont pas publiées en API ouverte sur la carte IGN. Vérifie en 1 clic pour cette zone :
+              </p>
+              <div class="temp-links">
+                <a id="sofiaLink" class="temp-link" href="https://sofia-briefing.aviation-civile.gouv.fr/" target="_blank" rel="noopener noreferrer" title="Ouvre Sofia-Briefing et copie les coordonnées au format aéronautique">NOTAM (Sofia) ↗</a>
+                <a class="temp-link" href="https://www.sia.aviation-civile.gouv.fr/documents/supaip/aip/id/6" target="_blank" rel="noopener noreferrer">SUP AIP ↗</a>
+                <a class="temp-link" href="https://www.sia.aviation-civile.gouv.fr/schedules" target="_blank" rel="noopener noreferrer">AZBA (RTBA) ↗</a>
+                <a id="cartesGouvLink" class="temp-link" href="https://cartes.gouv.fr/explorer-les-cartes/" target="_blank" rel="noopener noreferrer" title="Ouvre exactement cette zone sur cartes.gouv.fr">cartes.gouv.fr (zone exacte) ↗</a>
+              </div>
+            </div>
+
+            <button id="findSpotFromPointBtn" class="btn btn-accent btn-full hidden">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              Trouver le spot libre (120 m) le plus proche
+            </button>
+          </div>
+        </section>
+
+        <!-- Résultats de recherche du spot le plus simple -->
+        <section id="spotsCard" class="card hidden">
+          <div class="card-title-row">
+            <h2>Meilleurs spots autour</h2>
+            <button id="closeSpotsBtn" class="clear-btn" title="Fermer">&times;</button>
+          </div>
+          <div id="spotsLoading" class="loading-row hidden">
+            <span class="spinner"></span>
+            <span id="spotsLoadingText">Analyse des zones DGAC et du terrain (accès, champs, calme)...</span>
+          </div>
+          <div id="spotsSummary" class="spots-summary hidden"></div>
+          <div id="spotsList" class="spots-list"></div>
+        </section>
+
+        <!-- Mes spots favoris -->
+        <section id="favoritesCard" class="card hidden">
+          <div class="card-title-row">
+            <h2>Mes spots favoris</h2>
+            <span id="favoritesCount" class="pill">0</span>
+          </div>
+          <div id="favoritesList" class="favorites-list"></div>
+        </section>
+
+        <!-- Légende officielle -->
+        <section class="card legend-card">
+          <div class="card-title-row">
+            <h2>Légende des zones</h2>
+            <span class="pill">Catégorie Ouverte</span>
+          </div>
+          <ul class="legend-list">
+            <li><span class="swatch swatch-forbidden"></span><div><strong>Vol interdit</strong><span>Agglomération, aéroport, zone sensible</span></div></li>
+            <li><span class="swatch swatch-30"></span><div><strong>Hauteur max 30 m</strong><span>Proximité d'aérodrome ou zone restreinte</span></div></li>
+            <li><span class="swatch swatch-50"></span><div><strong>Hauteur max 50 m</strong><span>Couloir ou périmètre aérodrome</span></div></li>
+            <li><span class="swatch swatch-60"></span><div><strong>Hauteur max 60 m</strong><span>Zone réglementée intermédiaire</span></div></li>
+            <li><span class="swatch swatch-100"></span><div><strong>Hauteur max 100 m</strong><span>Zone réglementée légère</span></div></li>
+            <li><span class="swatch swatch-free"></span><div><strong>Zone libre (120 m max)</strong><span>Aucune restriction permanente</span></div></li>
+          </ul>
+          <p class="disclaimer">
+            ⚠️ Cette carte affiche les restrictions <strong>permanentes</strong> officielles (IGN / DGAC). Avant tout vol, vérifiez les restrictions <strong>temporaires</strong> (NOTAM / SUP-AIP) sur <a href="https://www.sia.aviation-civile.gouv.fr/" target="_blank" rel="noopener noreferrer">sia.aviation-civile.gouv.fr</a> et respectez le vol à vue.
+          </p>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Contrôles flottants en haut à droite (fond de carte & opacité) -->
+    <div class="map-controls-bar">
+      <div class="basemap-switcher" role="group" aria-label="Fond de carte">
+        <button class="seg-btn active" data-basemap="osm">Simple</button>
+        <button class="seg-btn" data-basemap="plan">Plan IGN</button>
+        <button class="seg-btn" data-basemap="ortho">Satellite IGN</button>
+      </div>
+
+      <div class="overlay-control">
+        <label class="toggle-label">
+          <input type="checkbox" id="toggleRestrictions" checked />
+          <span>Zones drones</span>
+        </label>
+        <input type="range" id="opacitySlider" min="0.15" max="1" step="0.05" value="0.78" title="Opacité des zones de restriction" aria-label="Opacité des zones de restriction" />
+      </div>
+    </div>
+
+    <!-- Toast de notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "DroneMap France",
+  "short_name": "DroneMap",
+  "description": "Carte simplifiée des zones de vol drone en France (données officielles IGN / DGAC)",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "fr"
+}
