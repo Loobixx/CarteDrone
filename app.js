@@ -17,19 +17,21 @@ const map = L.map('map', {
 
 L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-// Fonds de carte
+// Fonds de carte (keepBuffer: 0 sur mobile pour éviter de télécharger des tuiles hors-écran sur 4G)
+const tileBuffer = window.innerWidth <= 768 ? 0 : 2;
 const basemaps = {
   ortho: L.tileLayer(
     `${WMTS_BASE}&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`,
-    { attribution: '© IGN — BD ORTHO', maxZoom: 18 }
+    { attribution: '© IGN — BD ORTHO', maxZoom: 18, keepBuffer: tileBuffer }
   ),
   plan: L.tileLayer(
     `${WMTS_BASE}&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`,
-    { attribution: '© IGN — Plan IGN v2', maxZoom: 18 }
+    { attribution: '© IGN — Plan IGN v2', maxZoom: 18, keepBuffer: tileBuffer }
   ),
   osm: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap',
     maxZoom: 18,
+    keepBuffer: tileBuffer,
   }),
 };
 
@@ -37,6 +39,7 @@ let currentBasemap = basemaps.osm;
 currentBasemap.addTo(map);
 
 // Couche officielle Restrictions Drones (IGN / DGAC)
+// Chargée juste après le premier affichage du fond de carte pour accélérer le LCP sur mobile 4G
 const droneRestrictionsLayer = L.tileLayer(
   `${WMTS_BASE}&LAYER=TRANSPORTS.DRONES.RESTRICTIONS&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`,
   {
@@ -45,8 +48,20 @@ const droneRestrictionsLayer = L.tileLayer(
     maxNativeZoom: 15,
     maxZoom: 18,
     zIndex: 10,
+    keepBuffer: tileBuffer,
   }
-).addTo(map);
+);
+
+let droneLayerMounted = false;
+function mountDroneLayerOnce() {
+  if (droneLayerMounted) return;
+  droneLayerMounted = true;
+  if (document.getElementById('toggleRestrictions')?.checked !== false) {
+    droneRestrictionsLayer.addTo(map);
+  }
+}
+currentBasemap.once('load', mountDroneLayerOnce);
+setTimeout(mountDroneLayerOnce, 900);
 
 // --- État de l'application ---
 let selectedPoint = null; // { lat, lon, label, status }
