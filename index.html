@@ -5,7 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="DroneMap" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta property="og:title" content="DroneMap France — Zones de vol drone (IGN / DGAC)" />
+  <meta property="og:image" content="icons/icon-512.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <title>DroneMap France — Carte simplifiée des zones de vol (IGN / DGAC)</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
@@ -29,14 +34,7 @@
     <aside id="sidebar" class="sidebar">
       <div class="sidebar-header">
         <div class="brand">
-          <div class="brand-icon" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="5" r="2.5"/>
-              <circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/>
-              <path d="M7 7l3 3m4 0l3-3M7 17l3-3m4 0l3 3"/>
-              <rect x="9.5" y="9.5" width="5" height="5" rx="1"/>
-            </svg>
-          </div>
+          <img class="brand-icon" src="icons/icon-192.png" alt="Logo DroneMap France" width="40" height="40" />
           <div>
             <h1>DroneMap France</h1>
             <p class="subtitle">Données officielles IGN / DGAC</p>
