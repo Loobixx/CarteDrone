@@ -183,8 +183,116 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 18px 14px;
+  padding: 13px 16px 11px;
   border-bottom: 1px solid var(--card-border);
+}
+
+/* Onglets du panneau (Explorer / Favoris / Légende) */
+.panel-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--card-border);
+  background: rgba(15, 23, 42, 0.28);
+}
+
+html.theme-light .panel-tabs {
+  background: rgba(241, 245, 249, 0.7);
+}
+
+.tab-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 8px 6px;
+  border-radius: 9px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.tab-btn:hover {
+  color: var(--text);
+  background: var(--surface-chip);
+}
+
+.tab-btn.active {
+  background: rgba(59, 130, 246, 0.22);
+  color: #93c5fd;
+}
+
+html.theme-light .tab-btn.active {
+  background: rgba(37, 99, 235, 0.14);
+  color: #1d4ed8;
+}
+
+.tab-badge {
+  font-size: 0.68rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-chip);
+}
+
+.tab-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card-empty-text {
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+/* Résumé météo compact en 1 ligne */
+.weather-compact {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--surface-sub);
+  border: 1px solid var(--card-border);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.more-details {
+  margin-top: 10px;
+  border-top: 1px solid var(--card-border);
+  padding-top: 9px;
+}
+
+.more-summary {
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--link-color);
+  user-select: none;
+}
+
+.more-summary::-webkit-details-marker {
+  display: none;
+}
+
+.more-body {
+  margin-top: 8px;
+}
+
+.coords-sub {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .brand {
@@ -1322,13 +1430,22 @@ html, body {
 @media (max-width: 768px) {
   .sidebar {
     top: auto;
-    left: 10px;
-    right: 10px;
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    left: 8px;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
     width: auto;
     max-width: none;
-    max-height: 68vh;
+    max-height: 58vh;
     border-radius: 18px;
+  }
+
+  .overlay-control {
+    display: none;
+  }
+
+  .top-controls-row {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .sidebar.collapsed {

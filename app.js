@@ -104,6 +104,8 @@ const copyCoordsBtn = document.getElementById('copyCoordsBtn');
 const shareSpotBtn = document.getElementById('shareSpotBtn');
 const gmapsLink = document.getElementById('gmapsLink');
 const restrictionsListEl = document.getElementById('restrictionsList');
+const weatherCompact = document.getElementById('weatherCompact');
+const spotMoreDetails = document.getElementById('spotMoreDetails');
 const weatherBox = document.getElementById('weatherBox');
 const weatherVerdict = document.getElementById('weatherVerdict');
 const weatherTemp = document.getElementById('weatherTemp');
@@ -130,8 +132,30 @@ const spotsListEl = document.getElementById('spotsList');
 const closeSpotsBtn = document.getElementById('closeSpotsBtn');
 
 const favoritesCard = document.getElementById('favoritesCard');
+const favoritesEmpty = document.getElementById('favoritesEmpty');
 const favoritesCount = document.getElementById('favoritesCount');
 const favoritesListEl = document.getElementById('favoritesList');
+
+const tabPanes = {
+  explore: document.getElementById('tabExplore'),
+  favorites: document.getElementById('tabFavorites'),
+  legend: document.getElementById('tabLegend'),
+};
+
+function switchTab(tabKey) {
+  Object.entries(tabPanes).forEach(([k, el]) => {
+    if (el) el.classList.toggle('hidden', k !== tabKey);
+  });
+  document.querySelectorAll('.panel-tabs .tab-btn').forEach((btn) => {
+    const active = btn.dataset.tab === tabKey;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+}
+
+document.querySelectorAll('.panel-tabs .tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
 
 const toggleRestrictions = document.getElementById('toggleRestrictions');
 const opacitySlider = document.getElementById('opacitySlider');
@@ -473,6 +497,7 @@ function renderWeatherBox(wx) {
   if (!weatherBox) return;
   if (!wx) {
     weatherBox.classList.add('hidden');
+    if (weatherCompact) weatherCompact.classList.add('hidden');
     return;
   }
 
@@ -483,9 +508,11 @@ function renderWeatherBox(wx) {
   const isStormOrRain = wx.precip > 0.2 || wx.code >= 51;
 
   let wxCls = 'wx-good';
+  let wxDot = '🟢';
   let verdict = '🟢 Météo idéale pour voler';
   if (isStormOrRain || wx.gusts >= badWind || wx.code === 45 || wx.code === 48) {
     wxCls = 'wx-bad';
+    wxDot = '🔴';
     verdict = isStormOrRain
       ? '🔴 Vol déconseillé (pluie / averse)'
       : wx.code === 45 || wx.code === 48
@@ -493,7 +520,14 @@ function renderWeatherBox(wx) {
         : `🔴 Vent fort (rafales ${wx.gusts} km/h)`;
   } else if (wx.gusts >= warnWind || (wx.wind120 && wx.wind120 >= badWind)) {
     wxCls = 'wx-warn';
+    wxDot = '🟠';
     verdict = `🟠 Prudence — rafales ${wx.gusts} km/h`;
+  }
+
+  if (weatherCompact) {
+    const sunBit = wx.sunset ? ` • Coucher ${formatHm(wx.sunset)}` : '';
+    weatherCompact.textContent = `${wxDot} ${wx.temp}°C • Vent ${wx.wind10} km/h (raf. ${wx.gusts})${sunBit}`;
+    weatherCompact.classList.remove('hidden');
   }
 
   weatherBox.className = `weather-box ${wxCls}`;
@@ -665,6 +699,7 @@ function getFrenchFir(lat, lon) {
 
 async function inspectPoint(lat, lon, customLabel = null, shouldFly = false) {
   setSidebarVisible(true);
+  switchTab('explore');
   pointEmpty.classList.add('hidden');
   pointDetails.classList.add('hidden');
   pointLoading.classList.remove('hidden');
@@ -1342,6 +1377,7 @@ function renderFilteredSpots() {
 
 async function findSimplestSpots(originLat, originLon) {
   setSidebarVisible(true);
+  switchTab('explore');
   spotsCard.classList.remove('hidden');
   spotsLoading.classList.remove('hidden');
   spotsLoadingText.textContent = 'Étape 1/2 : analyse des zones DGAC dans un rayon de 18 km...';
@@ -1546,8 +1582,8 @@ function updateFavoriteButtonState() {
 }
 
 function renderFavorites() {
-  favoritesCount.textContent = favorites.length;
-  favoritesCard.classList.toggle('hidden', favorites.length === 0);
+  if (favoritesCount) favoritesCount.textContent = favorites.length;
+  if (favoritesEmpty) favoritesEmpty.classList.toggle('hidden', favorites.length > 0);
   favoritesListEl.innerHTML = '';
 
   favorites.forEach((fav, idx) => {
@@ -1630,8 +1666,8 @@ renderFavorites();
 syncDroneClassChips();
 updateFiltersSummary();
 renderDroneClassRule();
-if (legendDetails && window.innerWidth > 768) {
-  legendDetails.open = true;
+if (spotMoreDetails && window.innerWidth > 768) {
+  spotMoreDetails.open = true;
 }
 
 const urlParams = new URLSearchParams(window.location.search);

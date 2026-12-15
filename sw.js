@@ -1,5 +1,5 @@
 /* DroneMap France — Service Worker PWA (cache l'interface, toujours réseau pour les données live IGN / météo) */
-const CACHE_NAME = 'dronemap-shell-v4';
+const CACHE_NAME = 'dronemap-shell-v5';
 const SHELL_ASSETS = [
   './',
   './index.html',
