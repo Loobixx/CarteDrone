@@ -1144,7 +1144,12 @@ function renderFilteredSpots() {
   spotsSummary.classList.remove('hidden');
   const best = chosen[0];
   const hLabel = minHeightFilter <= 30 ? '≥ 30 m' : `≥ ${minHeightFilter} m`;
-  spotsSummary.innerHTML = `Filtre <strong>${MODE_LABELS[spotMode]}</strong> (${hLabel}) : meilleur spot à <strong>${best.distKm.toFixed(1)} km</strong> (${bearingToCardinal(best.bearing)}), plafond <strong>${best.maxMeters} m</strong>.`;
+  let wxLine = '';
+  if (lastSpotSearch.weather) {
+    const w = lastSpotSearch.weather;
+    wxLine = `<br>🌬️ Météo du secteur : <strong>${w.temp}°C</strong>, vent <strong>${w.wind10} km/h</strong> (rafales ${w.gusts} km/h)${w.sunset ? ` • coucher ${formatHm(w.sunset)}` : ''}`;
+  }
+  spotsSummary.innerHTML = `Filtre <strong>${MODE_LABELS[spotMode]}</strong> (${hLabel}) : meilleur spot à <strong>${best.distKm.toFixed(1)} km</strong> (${bearingToCardinal(best.bearing)}), plafond <strong>${best.maxMeters} m</strong>.${wxLine}`;
 }
 
 async function findSimplestSpots(originLat, originLon) {
@@ -1263,7 +1268,7 @@ async function findSimplestSpots(originLat, originLon) {
       s.label = labels[idx] || `Spot #${idx + 1} (${bearingToCardinal(s.bearing)})`;
     });
 
-    lastSpotSearch = { originLat, originLon, analyzed: shortlist };
+    lastSpotSearch = { originLat, originLon, analyzed: shortlist, weather: await fetchWeatherAndSun(originLat, originLon) };
     spotsLoading.classList.add('hidden');
     renderFilteredSpots();
   } catch (err) {
