@@ -67,6 +67,9 @@ setTimeout(mountDroneLayerOnce, 900);
 let selectedPoint = null; // { lat, lon, label, status }
 let userLocation = null;  // { lat, lon }
 let selectedMarker = null;
+let previewMarker = null;
+let pendingTapCoords = null;
+let lastMapGestureAt = 0;
 let userMarker = null;
 let vlosCircle = null;
 let vlosRadius = 0;
@@ -109,6 +112,11 @@ const hourlySlotsEl = document.getElementById('hourlySlots');
 const sunInfo = document.getElementById('sunInfo');
 const droneRuleBox = document.getElementById('droneRuleBox');
 const themeToggleBtn = document.getElementById('themeToggleBtn');
+const filtersSummaryText = document.getElementById('filtersSummaryText');
+const legendDetails = document.getElementById('legendDetails');
+const mapTapBar = document.getElementById('mapTapBar');
+const confirmTapBtn = document.getElementById('confirmTapBtn');
+const cancelTapBtn = document.getElementById('cancelTapBtn');
 const firBadge = document.getElementById('firBadge');
 const sofiaLink = document.getElementById('sofiaLink');
 const cartesGouvLink = document.getElementById('cartesGouvLink');
@@ -590,11 +598,29 @@ function syncDroneClassChips() {
   });
 }
 
+function updateFiltersSummary() {
+  if (!filtersSummaryText) return;
+  const modeMap = { fiable: 'Fiable', proche: 'Proche', fun: 'Fun', haut: 'Plus haut' };
+  const hLabel = minHeightFilter >= 120 ? '120m' : `${minHeightFilter}m+`;
+  const cLabel = droneClass === 'LEGACY' ? 'FPV' : droneClass;
+  filtersSummaryText.textContent = `${modeMap[spotMode] || 'Fiable'} • ${hLabel} • ${cLabel}`;
+}
+
+function clearPendingTap() {
+  pendingTapCoords = null;
+  if (previewMarker) {
+    map.removeLayer(previewMarker);
+    previewMarker = null;
+  }
+  if (mapTapBar) mapTapBar.classList.add('hidden');
+}
+
 document.querySelectorAll('#droneClassChips .chip').forEach((btn) => {
   btn.addEventListener('click', () => {
     droneClass = btn.dataset.class;
     localStorage.setItem('dronemap_class_v1', droneClass);
     syncDroneClassChips();
+    updateFiltersSummary();
     renderDroneClassRule();
     if (selectedPoint?.weather) renderWeatherBox(selectedPoint.weather);
   });
@@ -723,10 +749,51 @@ async function inspectPoint(lat, lon, customLabel = null, shouldFly = false) {
   }
 }
 
-// Clic sur la carte
-map.on('click', (e) => {
-  inspectPoint(e.latlng.lat, e.latlng.lng);
+// Protection anti-clic involontaire sur la carte (surtout sur téléphone)
+map.on('movestart moveend zoomstart zoomend', () => {
+  lastMapGestureAt = Date.now();
 });
+
+map.on('click', (e) => {
+  // Ignorer les faux clics juste après un glissement ou un zoom à 2 doigts
+  if (Date.now() - lastMapGestureAt < 300) return;
+
+  const isMobile = window.innerWidth <= 768;
+  const sidebarHidden = sidebar.classList.contains('collapsed');
+
+  if (isMobile || sidebarHidden) {
+    // Ne pas ouvrir le panneau de force : proposer une confirmation claire en bas
+    pendingTapCoords = { lat: e.latlng.lat, lon: e.latlng.lng };
+    if (previewMarker) {
+      previewMarker.setLatLng([e.latlng.lat, e.latlng.lng]);
+    } else {
+      previewMarker = L.circleMarker([e.latlng.lat, e.latlng.lng], {
+        radius: 8,
+        color: '#3b82f6',
+        weight: 3,
+        fillColor: '#ffffff',
+        fillOpacity: 0.9,
+      }).addTo(map);
+    }
+    if (mapTapBar) mapTapBar.classList.remove('hidden');
+  } else {
+    clearPendingTap();
+    inspectPoint(e.latlng.lat, e.latlng.lng);
+  }
+});
+
+if (confirmTapBtn) {
+  confirmTapBtn.addEventListener('click', () => {
+    if (!pendingTapCoords) return;
+    const { lat, lon } = pendingTapCoords;
+    clearPendingTap();
+    inspectPoint(lat, lon);
+  });
+}
+
+if (cancelTapBtn) {
+  cancelTapBtn.addEventListener('click', clearPendingTap);
+}
 
 // Copier les coordonnées
 copyCoordsBtn.addEventListener('click', async () => {
@@ -1405,6 +1472,7 @@ document.querySelectorAll('#modeChips .chip').forEach((btn) => {
   btn.addEventListener('click', () => {
     spotMode = btn.dataset.mode;
     document.querySelectorAll('#modeChips .chip').forEach((b) => b.classList.toggle('active', b === btn));
+    updateFiltersSummary();
     if (lastSpotSearch && !spotsCard.classList.contains('hidden')) {
       renderFilteredSpots();
     }
@@ -1415,6 +1483,7 @@ document.querySelectorAll('#heightChips .chip').forEach((btn) => {
   btn.addEventListener('click', () => {
     minHeightFilter = parseInt(btn.dataset.minHeight, 10);
     document.querySelectorAll('#heightChips .chip').forEach((b) => b.classList.toggle('active', b === btn));
+    updateFiltersSummary();
     if (lastSpotSearch && !spotsCard.classList.contains('hidden')) {
       const hasMatches = lastSpotSearch.analyzed.some((s) => s.maxMeters >= minHeightFilter);
       if (hasMatches) {
@@ -1511,6 +1580,7 @@ function renderFavorites() {
 
     div.querySelector('.fav-del-btn').addEventListener('click', (e) => {
       e.stopPropagation();
+      if (!window.confirm(`Retirer « ${fav.label} » de vos favoris ?`)) return;
       favorites.splice(idx, 1);
       saveFavorites();
       renderFavorites();
@@ -1558,7 +1628,11 @@ function escapeHtml(str) {
 // Initialisation des favoris, classe de drone, lien partagé (?lat=&lon=) et géolocalisation si déjà autorisée
 renderFavorites();
 syncDroneClassChips();
+updateFiltersSummary();
 renderDroneClassRule();
+if (legendDetails && window.innerWidth > 768) {
+  legendDetails.open = true;
+}
 
 const urlParams = new URLSearchParams(window.location.search);
 const sharedLat = parseFloat(urlParams.get('lat'));

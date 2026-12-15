@@ -339,15 +339,77 @@ html, body {
   gap: 8px;
 }
 
-/* Filtres de spot */
+/* Filtres de spot (repliables) */
 .filters-box {
   background: rgba(15, 23, 42, 0.55);
   border: 1px solid var(--card-border);
   border-radius: 12px;
-  padding: 10px;
+  padding: 9px 11px;
+}
+
+.filters-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+  user-select: none;
+}
+
+.filters-summary::-webkit-details-marker,
+.legend-summary::-webkit-details-marker {
+  display: none;
+}
+
+.filters-body {
   display: flex;
   flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--card-border);
+}
+
+.legend-summary {
+  list-style: none;
+  cursor: pointer;
+  margin-bottom: 0;
+  user-select: none;
+}
+
+.legend-card[open] .legend-summary {
+  margin-bottom: 10px;
+}
+
+/* Barre de confirmation anti-clic involontaire sur la carte */
+.map-tap-bar {
+  position: absolute;
+  bottom: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1002;
+  display: flex;
+  align-items: center;
   gap: 8px;
+  padding: 7px 9px;
+  border-radius: 999px;
+  background: var(--panel-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow);
+}
+
+.map-tap-bar .btn {
+  border-radius: 999px;
+  padding: 9px 16px;
+}
+
+.map-tap-bar .icon-btn {
+  border-radius: 50%;
 }
 
 .filter-group {
@@ -1318,9 +1380,22 @@ html, body {
     width: 64px;
   }
 
+  .btn {
+    min-height: 44px;
+    font-size: 0.86rem;
+  }
+
   .chip {
-    padding: 7px 11px;
+    padding: 8px 12px;
     font-size: 0.78rem;
+  }
+
+  .chip-row {
+    gap: 7px;
+  }
+
+  .map-tap-bar {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
   }
 
   .leaflet-bottom.leaflet-right .leaflet-control-zoom {
