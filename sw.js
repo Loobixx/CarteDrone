@@ -1,9 +1,8 @@
-/* DroneMap France — Service Worker PWA (cache l'interface, toujours réseau pour les données live IGN / météo) */
-const CACHE_NAME = 'dronemap-shell-v5';
+/* DroneMap France — Service Worker PWA (Network-First pour toujours avoir HTML+JS synchronisés, cache en secours hors-ligne) */
+const CACHE_NAME = 'dronemap-shell-v6';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './app.min.js',
   './manifest.json',
   './icons/logo-80.jpg',
   './icons/icon-192.png',
@@ -33,19 +32,16 @@ self.addEventListener('fetch', (event) => {
   // Ne jamais mettre en cache les données live (IGN, OSM, Open-Meteo, geo.api.gouv.fr)
   if (url.origin !== self.location.origin) return;
 
-  // Stratégie Stale-While-Revalidate pour l'interface (ouverture instantanée + mise à jour en arrière-plan)
+  // Network-First : toujours la dernière version synchronisée quand il y a du réseau, cache en secours hors-ligne
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const networkFetch = fetch(req)
-        .then((resp) => {
-          if (resp && resp.status === 200) {
-            const copy = resp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return resp;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+    fetch(req)
+      .then((resp) => {
+        if (resp && resp.status === 200) {
+          const copy = resp.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return resp;
+      })
+      .catch(() => caches.match(req))
   );
 });

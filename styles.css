@@ -185,6 +185,7 @@ html, body {
   justify-content: space-between;
   padding: 13px 16px 11px;
   border-bottom: 1px solid var(--card-border);
+  flex-shrink: 0;
 }
 
 /* Onglets du panneau (Explorer / Favoris / Légende) */
@@ -195,6 +196,9 @@ html, body {
   padding: 6px 12px;
   border-bottom: 1px solid var(--card-border);
   background: rgba(15, 23, 42, 0.28);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 5;
 }
 
 html.theme-light .panel-tabs {
@@ -208,9 +212,12 @@ html.theme-light .panel-tabs {
   font-family: inherit;
   font-size: 0.78rem;
   font-weight: 600;
+  min-height: 40px;
   padding: 8px 6px;
   border-radius: 9px;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
