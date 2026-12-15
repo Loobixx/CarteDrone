@@ -474,6 +474,92 @@ html, body {
   background: rgba(245, 158, 11, 0.2);
 }
 
+/* Bloc Météo, vent & soleil */
+.weather-box {
+  margin-top: 10px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.58);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.weather-box.wx-good { border-color: rgba(34, 197, 94, 0.38); }
+.weather-box.wx-warn { border-color: rgba(245, 158, 11, 0.42); }
+.weather-box.wx-bad { border-color: rgba(239, 68, 68, 0.45); }
+
+.weather-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+}
+
+.weather-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.wx-cell {
+  background: rgba(30, 41, 59, 0.65);
+  border-radius: 8px;
+  padding: 6px 7px;
+  text-align: center;
+}
+
+.wx-cell span {
+  display: block;
+  font-size: 0.66rem;
+  color: var(--text-muted);
+}
+
+.wx-cell strong {
+  display: block;
+  font-size: 0.78rem;
+  margin-top: 2px;
+  color: var(--text);
+}
+
+.sun-info {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  font-size: 0.73rem;
+  line-height: 1.42;
+  color: #cbd5e1;
+}
+
+.sun-info .sun-warn {
+  color: #fca5a5;
+  font-weight: 600;
+}
+
+.sun-info .sun-ok {
+  color: #86efac;
+  font-weight: 600;
+}
+
+/* Rappel classe de drone */
+.drone-rule-box {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(59, 130, 246, 0.1);
+  border: 1px solid rgba(59, 130, 246, 0.28);
+  font-size: 0.74rem;
+  line-height: 1.44;
+  color: #cbd5e1;
+}
+
+.drone-rule-box strong {
+  display: block;
+  color: #93c5fd;
+  margin-bottom: 3px;
+  font-size: 0.77rem;
+}
+
 /* Cartes */
 .card {
   background: var(--card-bg);

@@ -74,6 +74,7 @@ let favorites = loadFavorites();
 // Filtres actifs de recherche de spot + cache des derniers spots analysés
 let spotMode = 'fiable';       // 'fiable' | 'proche' | 'fun' | 'haut'
 let minHeightFilter = 30;      // 30 | 50 | 60 | 100 | 120
+let droneClass = localStorage.getItem('dronemap_class_v1') || 'C0';
 let lastSpotSearch = null;     // { originLat, originLon, analyzed: [...] }
 
 // --- Éléments DOM ---
@@ -95,8 +96,15 @@ const statusTitle = document.getElementById('statusTitle');
 const placeNameEl = document.getElementById('placeName');
 const placeCoordsEl = document.getElementById('placeCoords');
 const copyCoordsBtn = document.getElementById('copyCoordsBtn');
+const shareSpotBtn = document.getElementById('shareSpotBtn');
 const gmapsLink = document.getElementById('gmapsLink');
 const restrictionsListEl = document.getElementById('restrictionsList');
+const weatherBox = document.getElementById('weatherBox');
+const weatherVerdict = document.getElementById('weatherVerdict');
+const weatherTemp = document.getElementById('weatherTemp');
+const weatherMetrics = document.getElementById('weatherMetrics');
+const sunInfo = document.getElementById('sunInfo');
+const droneRuleBox = document.getElementById('droneRuleBox');
 const firBadge = document.getElementById('firBadge');
 const sofiaLink = document.getElementById('sofiaLink');
 const cartesGouvLink = document.getElementById('cartesGouvLink');
@@ -324,6 +332,154 @@ function evaluatePointAgainstFeatures(lon, lat, features) {
   };
 }
 
+// --- Météo, vent en altitude & lever/coucher du soleil (Open-Meteo, gratuit sans clé) ---
+function weatherCodeToLabel(code) {
+  if (code === 0) return 'Ciel dégagé';
+  if (code <= 3) return 'Peu nuageux';
+  if (code === 45 || code === 48) return 'Brouillard';
+  if (code >= 51 && code <= 67) return 'Pluie / bruine';
+  if (code >= 71 && code <= 77) return 'Neige';
+  if (code >= 80 && code <= 82) return 'Averses';
+  if (code >= 95) return 'Orage';
+  return 'Variable';
+}
+
+function formatHm(date) {
+  return `${String(date.getHours()).padStart(2, '0')}h${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+async function fetchWeatherAndSun(lat, lon) {
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,weather_code&hourly=wind_speed_80m,wind_speed_120m&daily=sunrise,sunset&timezone=Europe%2FParis&forecast_days=1`;
+    const resp = await fetch(url);
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    const cur = data.current;
+    if (!cur) return null;
+
+    const nowHour = new Date().getHours();
+    const wind80 = data.hourly?.wind_speed_80m?.[nowHour] ?? null;
+    const wind120 = data.hourly?.wind_speed_120m?.[nowHour] ?? null;
+    const sunriseStr = data.daily?.sunrise?.[0] || null;
+    const sunsetStr = data.daily?.sunset?.[0] || null;
+
+    return {
+      temp: Math.round(cur.temperature_2m),
+      precip: Number(cur.precipitation || 0),
+      wind10: Math.round(cur.wind_speed_10m),
+      gusts: Math.round(cur.wind_gusts_10m),
+      wind80: wind80 !== null ? Math.round(wind80) : null,
+      wind120: wind120 !== null ? Math.round(wind120) : null,
+      code: cur.weather_code,
+      sunrise: sunriseStr ? new Date(sunriseStr) : null,
+      sunset: sunsetStr ? new Date(sunsetStr) : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function renderWeatherBox(wx) {
+  if (!weatherBox) return;
+  if (!wx) {
+    weatherBox.classList.add('hidden');
+    return;
+  }
+
+  // Verdict vol (plus strict si C0 < 250g)
+  const isLightDrone = droneClass === 'C0';
+  const badWind = isLightDrone ? 32 : 42;
+  const warnWind = isLightDrone ? 20 : 28;
+  const isStormOrRain = wx.precip > 0.2 || wx.code >= 51;
+
+  let wxCls = 'wx-good';
+  let verdict = '🟢 Météo idéale pour voler';
+  if (isStormOrRain || wx.gusts >= badWind || wx.code === 45 || wx.code === 48) {
+    wxCls = 'wx-bad';
+    verdict = isStormOrRain
+      ? '🔴 Vol déconseillé (pluie / averse)'
+      : wx.code === 45 || wx.code === 48
+        ? '🔴 Vol déconseillé (brouillard)'
+        : `🔴 Vent fort (rafales ${wx.gusts} km/h)`;
+  } else if (wx.gusts >= warnWind || (wx.wind120 && wx.wind120 >= badWind)) {
+    wxCls = 'wx-warn';
+    verdict = `🟠 Prudence — rafales ${wx.gusts} km/h`;
+  }
+
+  weatherBox.className = `weather-box ${wxCls}`;
+  weatherVerdict.textContent = verdict;
+  weatherTemp.textContent = `${wx.temp}°C • ${weatherCodeToLabel(wx.code)}`;
+
+  const altWindText = wx.wind120 !== null ? `${wx.wind120} km/h` : wx.wind80 !== null ? `${wx.wind80} km/h` : '—';
+  weatherMetrics.innerHTML = `
+    <div class="wx-cell"><span>Vent sol</span><strong>${wx.wind10} km/h</strong></div>
+    <div class="wx-cell"><span>Rafales</span><strong>${wx.gusts} km/h</strong></div>
+    <div class="wx-cell"><span>Vent 120 m</span><strong>${altWindText}</strong></div>
+  `;
+
+  if (wx.sunrise && wx.sunset) {
+    const now = new Date();
+    const goldenStart = new Date(wx.sunset.getTime() - 45 * 60000);
+    const diffMin = Math.round((wx.sunset.getTime() - now.getTime()) / 60000);
+    let statusHtml = '';
+    if (now < wx.sunrise || now > wx.sunset) {
+      statusHtml = `<span class="sun-warn">Nuit — vol interdit en catégorie Ouverte</span> (lever ${formatHm(wx.sunrise)})`;
+    } else {
+      const h = Math.floor(diffMin / 60);
+      const m = diffMin % 60;
+      const rem = h > 0 ? `${h}h${String(m).padStart(2, '0')}` : `${m} min`;
+      statusHtml = `<span class="sun-ok">Il reste ${rem} de vol de jour</span> (coucher ${formatHm(wx.sunset)} • Golden Hour dès ${formatHm(goldenStart)})`;
+    }
+    sunInfo.innerHTML = `🌅 Lever ${formatHm(wx.sunrise)} / Coucher ${formatHm(wx.sunset)}<br>${statusHtml}`;
+  } else {
+    sunInfo.textContent = '';
+  }
+
+  weatherBox.classList.remove('hidden');
+}
+
+// --- Règles adaptées selon la classe de drone ---
+const DRONE_CLASS_RULES = {
+  C0: {
+    title: '🚁 Règles classe C0 (< 250 g — Sous-catégorie A1)',
+    body: 'Pas de formation A1/A3 obligatoire (recommandée). Enregistrement AlphaTango obligatoire si caméra. Survol bref de personnes isolées toléré, jamais de rassemblements.',
+  },
+  C1: {
+    title: '🚁 Règles classe C1 (< 900 g — Sous-catégorie A1)',
+    body: 'Formation & examen en ligne A1/A3 + enregistrement AlphaTango + signalement électronique actif requis. Éviter le survol de personnes non impliquées.',
+  },
+  C2: {
+    title: '🚁 Règles classe C2 (< 4 kg — Sous-catégorie A2)',
+    body: 'Examen A1/A3 + brevet A2 (BAPD) + AlphaTango requis. Garder min. 30 m des personnes (5 m uniquement en mode basse vitesse).',
+  },
+  LEGACY: {
+    title: '🚁 FPV / Sans classe (A1 si < 250 g, sinon A3)',
+    body: 'Si > 250 g : vol uniquement en zone dégagée à min. 150 m des zones résidentielles, commerciales ou de loisirs. En FPV avec lunettes, un observateur à vue à côté de toi est obligatoire.',
+  },
+};
+
+function renderDroneClassRule() {
+  if (!droneRuleBox) return;
+  const info = DRONE_CLASS_RULES[droneClass] || DRONE_CLASS_RULES.C0;
+  droneRuleBox.innerHTML = `<strong>${info.title}</strong>${info.body}`;
+}
+
+function syncDroneClassChips() {
+  document.querySelectorAll('#droneClassChips .chip').forEach((b) => {
+    b.classList.toggle('active', b.dataset.class === droneClass);
+  });
+}
+
+document.querySelectorAll('#droneClassChips .chip').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    droneClass = btn.dataset.class;
+    localStorage.setItem('dronemap_class_v1', droneClass);
+    syncDroneClassChips();
+    renderDroneClassRule();
+    if (selectedPoint?.weather) renderWeatherBox(selectedPoint.weather);
+  });
+});
+
 // Format aéronautique pour Sofia-Briefing (ex: 4545N00450E)
 function formatAviationCoords(lat, lon) {
   const latH = lat >= 0 ? 'N' : 'S';
@@ -379,16 +535,17 @@ async function inspectPoint(lat, lon, customLabel = null, shouldFly = false) {
 
   try {
     const delta = 0.0008;
-    const [features, reverseLabel] = await Promise.all([
+    const [features, reverseLabel, weather] = await Promise.all([
       fetchRestrictionsInBBox(lon - delta, lat - delta, lon + delta, lat + delta),
       customLabel ? Promise.resolve(customLabel) : reverseGeocode(lat, lon),
+      fetchWeatherAndSun(lat, lon),
     ]);
 
     const result = evaluatePointAgainstFeatures(lon, lat, features);
     const meta = getStatusMeta(result.maxMeters);
     const label = reverseLabel || `Point (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
 
-    selectedPoint = { lat, lon, label, maxMeters: result.maxMeters, zones: result.zones };
+    selectedPoint = { lat, lon, label, maxMeters: result.maxMeters, zones: result.zones, weather };
 
     // Mise à jour de l'interface
     statusBadge.className = `status-badge ${meta.cls}`;
@@ -432,6 +589,8 @@ async function inspectPoint(lat, lon, customLabel = null, shouldFly = false) {
       findSpotFromPointBtn.classList.remove('hidden');
     }
 
+    renderWeatherBox(weather);
+    renderDroneClassRule();
     updateFavoriteButtonState();
     pointLoading.classList.add('hidden');
     pointDetails.classList.remove('hidden');
@@ -459,6 +618,30 @@ copyCoordsBtn.addEventListener('click', async () => {
     showToast(text);
   }
 });
+
+// Partager un lien direct vers le spot (?lat=...&lon=...)
+if (shareSpotBtn) {
+  shareSpotBtn.addEventListener('click', async () => {
+    if (!selectedPoint) return;
+    const base = `${window.location.origin}${window.location.pathname}`;
+    const shareUrl = `${base}?lat=${selectedPoint.lat.toFixed(5)}&lon=${selectedPoint.lon.toFixed(5)}`;
+    const shareTitle = `Spot drone — ${selectedPoint.label}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: shareTitle, url: shareUrl });
+        return;
+      } catch {
+        // Utilisateur a annulé ou fallback presse-papiers
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast('Lien direct du spot copié !');
+    } catch {
+      showToast(shareUrl);
+    }
+  });
+}
 
 // --- Recherche par nom de ville / adresse ---
 let searchTimeout = null;
@@ -1232,9 +1415,18 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-// Initialisation des favoris + centrage auto uniquement si la géolocalisation est déjà autorisée
+// Initialisation des favoris, classe de drone, lien partagé (?lat=&lon=) et géolocalisation si déjà autorisée
 renderFavorites();
-if (navigator.permissions?.query) {
+syncDroneClassChips();
+renderDroneClassRule();
+
+const urlParams = new URLSearchParams(window.location.search);
+const sharedLat = parseFloat(urlParams.get('lat'));
+const sharedLon = parseFloat(urlParams.get('lon'));
+if (Number.isFinite(sharedLat) && Number.isFinite(sharedLon) && Math.abs(sharedLat) <= 90 && Math.abs(sharedLon) <= 180) {
+  map.setView([sharedLat, sharedLon], 14);
+  inspectPoint(sharedLat, sharedLon, null, false);
+} else if (navigator.permissions?.query) {
   navigator.permissions
     .query({ name: 'geolocation' })
     .then((status) => {
@@ -1243,4 +1435,11 @@ if (navigator.permissions?.query) {
       }
     })
     .catch(() => {});
+}
+
+// Enregistrement du Service Worker PWA après le chargement pour ouverture rapide hors-ligne
+if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
 }
