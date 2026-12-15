@@ -68,6 +68,8 @@ let selectedPoint = null; // { lat, lon, label, status }
 let userLocation = null;  // { lat, lon }
 let selectedMarker = null;
 let userMarker = null;
+let vlosCircle = null;
+let vlosRadius = 0;
 let spotLayerGroup = L.layerGroup().addTo(map);
 let favorites = loadFavorites();
 
@@ -103,8 +105,10 @@ const weatherBox = document.getElementById('weatherBox');
 const weatherVerdict = document.getElementById('weatherVerdict');
 const weatherTemp = document.getElementById('weatherTemp');
 const weatherMetrics = document.getElementById('weatherMetrics');
+const hourlySlotsEl = document.getElementById('hourlySlots');
 const sunInfo = document.getElementById('sunInfo');
 const droneRuleBox = document.getElementById('droneRuleBox');
+const themeToggleBtn = document.getElementById('themeToggleBtn');
 const firBadge = document.getElementById('firBadge');
 const sofiaLink = document.getElementById('sofiaLink');
 const cartesGouvLink = document.getElementById('cartesGouvLink');
@@ -137,10 +141,73 @@ function showToast(message) {
 function setSidebarVisible(visible) {
   sidebar.classList.toggle('collapsed', !visible);
   openSidebarBtn.classList.toggle('hidden', visible);
+  toggleSidebarBtn.setAttribute('aria-expanded', String(visible));
 }
 
 toggleSidebarBtn.addEventListener('click', () => setSidebarVisible(false));
 openSidebarBtn.addEventListener('click', () => setSidebarVisible(true));
+
+// Raccourci clavier Échap pour masquer le panneau si la liste de recherche n'est pas ouverte
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && searchResultsEl.classList.contains('hidden') && document.activeElement !== searchInput) {
+    if (!sidebar.classList.contains('collapsed')) {
+      setSidebarVisible(false);
+    }
+  }
+});
+
+// Thème clair / sombre (utile en plein soleil sur téléphone)
+function applyTheme(theme) {
+  const isLight = theme === 'light';
+  document.documentElement.classList.toggle('theme-light', isLight);
+  if (themeToggleBtn) {
+    themeToggleBtn.textContent = isLight ? '🌙' : '☀️';
+    themeToggleBtn.setAttribute('aria-pressed', String(isLight));
+    themeToggleBtn.title = isLight ? 'Passer en mode sombre' : 'Passer en mode clair (plein soleil)';
+  }
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', isLight ? '#f1f5f9' : '#0f172a');
+}
+
+const savedTheme = localStorage.getItem('dronemap_theme_v1') || 'dark';
+applyTheme(savedTheme);
+if (themeToggleBtn) {
+  themeToggleBtn.addEventListener('click', () => {
+    const next = document.documentElement.classList.contains('theme-light') ? 'dark' : 'light';
+    localStorage.setItem('dronemap_theme_v1', next);
+    applyTheme(next);
+  });
+}
+
+// Cercle de portée visuelle (VLOS 200 m / 500 m)
+function updateVlosCircle() {
+  if (vlosCircle) {
+    map.removeLayer(vlosCircle);
+    vlosCircle = null;
+  }
+  if (!selectedPoint || vlosRadius <= 0) return;
+  vlosCircle = L.circle([selectedPoint.lat, selectedPoint.lon], {
+    radius: vlosRadius,
+    color: '#3b82f6',
+    weight: 2,
+    dashArray: '6, 6',
+    fillColor: '#3b82f6',
+    fillOpacity: 0.08,
+    interactive: false,
+  }).addTo(map);
+}
+
+document.querySelectorAll('.vlos-row [data-vlos]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    vlosRadius = parseInt(btn.dataset.vlos, 10) || 0;
+    document.querySelectorAll('.vlos-row [data-vlos]').forEach((b) => {
+      const active = b === btn;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
+    updateVlosCircle();
+  });
+});
 
 // Changement de fond de carte
 function switchBasemap(key) {
@@ -150,7 +217,9 @@ function switchBasemap(key) {
   currentBasemap.addTo(map);
   currentBasemap.bringToBack();
   document.querySelectorAll('.seg-btn[data-basemap]').forEach((b) => {
-    b.classList.toggle('active', b.dataset.basemap === key);
+    const active = b.dataset.basemap === key;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-pressed', String(active));
   });
 }
 
@@ -350,7 +419,7 @@ function formatHm(date) {
 
 async function fetchWeatherAndSun(lat, lon) {
   try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,weather_code&hourly=wind_speed_80m,wind_speed_120m&daily=sunrise,sunset&timezone=Europe%2FParis&forecast_days=1`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=temperature_2m,precipitation,wind_speed_10m,wind_gusts_10m,weather_code&hourly=wind_speed_10m,wind_gusts_10m,precipitation,weather_code,wind_speed_80m,wind_speed_120m&daily=sunrise,sunset&timezone=Europe%2FParis&forecast_days=1`;
     const resp = await fetch(url);
     if (!resp.ok) return null;
     const data = await resp.json();
@@ -363,6 +432,18 @@ async function fetchWeatherAndSun(lat, lon) {
     const sunriseStr = data.daily?.sunrise?.[0] || null;
     const sunsetStr = data.daily?.sunset?.[0] || null;
 
+    const hourly = [];
+    const times = data.hourly?.time || [];
+    for (let i = 0; i < times.length; i++) {
+      hourly.push({
+        hour: new Date(times[i]).getHours(),
+        wind: Math.round(data.hourly.wind_speed_10m?.[i] ?? 0),
+        gusts: Math.round(data.hourly.wind_gusts_10m?.[i] ?? 0),
+        precip: Number(data.hourly.precipitation?.[i] ?? 0),
+        code: data.hourly.weather_code?.[i] ?? 0,
+      });
+    }
+
     return {
       temp: Math.round(cur.temperature_2m),
       precip: Number(cur.precipitation || 0),
@@ -373,6 +454,7 @@ async function fetchWeatherAndSun(lat, lon) {
       code: cur.weather_code,
       sunrise: sunriseStr ? new Date(sunriseStr) : null,
       sunset: sunsetStr ? new Date(sunsetStr) : null,
+      hourly,
     };
   } catch {
     return null;
@@ -416,6 +498,44 @@ function renderWeatherBox(wx) {
     <div class="wx-cell"><span>Rafales</span><strong>${wx.gusts} km/h</strong></div>
     <div class="wx-cell"><span>Vent 120 m</span><strong>${altWindText}</strong></div>
   `;
+
+  // Frise horaire & meilleur créneau de jour restant
+  if (hourlySlotsEl && wx.hourly?.length && wx.sunrise && wx.sunset) {
+    const nowH = new Date().getHours();
+    const riseH = wx.sunrise.getHours();
+    const setH = wx.sunset.getHours();
+    const daylightUpcoming = wx.hourly.filter((h) => h.hour >= Math.max(nowH, riseH) && h.hour <= setH);
+
+    if (daylightUpcoming.length > 0) {
+      const slotQuality = (h) => {
+        if (h.precip > 0.2 || h.code >= 51 || h.gusts >= badWind) return { cls: 'slot-bad', score: 100 + h.gusts };
+        if (h.gusts >= warnWind) return { cls: 'slot-warn', score: 40 + h.gusts };
+        return { cls: 'slot-good', score: h.gusts };
+      };
+      const best = [...daylightUpcoming].sort((a, b) => slotQuality(a).score - slotQuality(b).score)[0];
+      const step = Math.max(1, Math.ceil(daylightUpcoming.length / 5));
+      const shown = daylightUpcoming.filter((_, idx) => idx % step === 0).slice(0, 5);
+      const bestQ = slotQuality(best);
+      const bestMsg = bestQ.cls === 'slot-bad'
+        ? `⏰ Aucun créneau vraiment calme restant aujourd'hui`
+        : `⏰ Meilleur créneau aujourd'hui : ${best.hour}h (${best.wind} km/h, raf. ${best.gusts})`;
+
+      hourlySlotsEl.innerHTML = `
+        <div class="best-slot-line">${bestMsg}</div>
+        <div class="slots-strip">
+          ${shown.map((h) => {
+            const q = slotQuality(h);
+            return `<div class="slot-pill ${q.cls}"><span>${h.hour}h</span><strong>${h.wind} km/h</strong></div>`;
+          }).join('')}
+        </div>
+      `;
+      hourlySlotsEl.classList.remove('hidden');
+    } else {
+      hourlySlotsEl.classList.add('hidden');
+    }
+  } else if (hourlySlotsEl) {
+    hourlySlotsEl.classList.add('hidden');
+  }
 
   if (wx.sunrise && wx.sunset) {
     const now = new Date();
@@ -592,6 +712,7 @@ async function inspectPoint(lat, lon, customLabel = null, shouldFly = false) {
     renderWeatherBox(weather);
     renderDroneClassRule();
     updateFavoriteButtonState();
+    updateVlosCircle();
     pointLoading.classList.add('hidden');
     pointDetails.classList.remove('hidden');
   } catch (err) {
@@ -1363,18 +1484,32 @@ function renderFavorites() {
   favorites.forEach((fav, idx) => {
     const div = document.createElement('div');
     div.className = 'spot-item';
+    const noteHtml = fav.note ? `<div class="fav-note">${escapeHtml(fav.note)}</div>` : '';
     div.innerHTML = `
       <div class="spot-top">
         <span class="spot-name">${escapeHtml(fav.label)}</span>
-        <button class="fav-remove" title="Retirer des favoris" aria-label="Retirer des favoris">&times;</button>
+        <div class="fav-actions">
+          <button type="button" class="fav-remove fav-note-btn" title="Ajouter ou modifier une note sur ce spot" aria-label="Modifier la note du spot">✏️</button>
+          <button type="button" class="fav-remove fav-del-btn" title="Retirer des favoris" aria-label="Retirer des favoris">&times;</button>
+        </div>
       </div>
+      ${noteHtml}
       <div class="spot-meta">
         <span>${fav.maxMeters === 120 ? 'Zone libre 120 m' : fav.maxMeters === 0 ? 'Vol interdit' : `Max ${fav.maxMeters} m`}</span>
         <span>${fav.lat.toFixed(4)}, ${fav.lon.toFixed(4)}</span>
       </div>
     `;
 
-    div.querySelector('.fav-remove').addEventListener('click', (e) => {
+    div.querySelector('.fav-note-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const updated = window.prompt('Note perso pour ce spot (ex : parking facile, pré sec) :', fav.note || '');
+      if (updated === null) return;
+      fav.note = updated.trim();
+      saveFavorites();
+      renderFavorites();
+    });
+
+    div.querySelector('.fav-del-btn').addEventListener('click', (e) => {
       e.stopPropagation();
       favorites.splice(idx, 1);
       saveFavorites();
